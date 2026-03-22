@@ -155,8 +155,8 @@
             </div>
           </div>
 
-          <!-- GRID 2 COLUMNAS: GOLEADORES Y FAIR PLAY -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-0">
+          <!-- GRID 3 COLUMNAS: GOLEADORES, FAIR PLAY Y SUSPENDIDOS -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-0">
             <!-- Tabla Goleadores Larga -->
             <div class="bg-white overflow-hidden flex flex-col h-full border-r border-slate-200">
               <div class="bg-amber-500 px-5 py-3 flex justify-between items-center text-white">
@@ -207,6 +207,31 @@
                 <span class="font-bold">Regla:</span> Amarilla = 1 pt | Roja = 3 pts. (Gana el menor puntaje).
               </div>
             </div>
+
+            <!-- Suspendidos Oficialmente -->
+            <div class="bg-white overflow-hidden flex flex-col h-full border-l border-slate-200">
+              <div class="bg-red-600 px-5 py-3 flex justify-between items-center text-white">
+                <h3 class="font-black text-lg">Jugadores Suspendidos</h3>
+              </div>
+              <ul class="divide-y divide-slate-100 flex-1 overflow-y-auto max-h-96">
+                <li v-for="s in suspendidos" :key="s.id" class="p-4 flex items-center hover:bg-slate-50 transition-colors">
+                  <span class="text-2xl mr-3">🚫</span>
+                  <div class="flex-1">
+                    <p class="font-bold text-slate-800">{{ s.nombre_jugador }}</p>
+                    <p class="text-xs text-slate-500">{{ s.nombre_equipo }}</p>
+                  </div>
+                  <div class="bg-red-100 text-red-800 font-bold px-3 py-1 rounded-lg text-xs flex flex-col items-center border border-red-200">
+                    <span v-if="s.partidos_suspension === null">PENDIENTE</span>
+                    <span v-else>{{ s.partidos_suspension - s.partidos_cumplidos }} PARTIDOS</span>
+                  </div>
+                </li>
+                <li v-if="suspendidos.length === 0" class="p-8 text-center text-slate-400 italic">No hay suspendidos actualmente.</li>
+              </ul>
+              <div class="bg-slate-50 p-3 text-xs text-slate-500 text-center border-t border-slate-100">
+                Resoluciones oficiales de la liga.
+              </div>
+            </div>
+
           </div>
           
         </div>
@@ -271,14 +296,27 @@
       </div>
       
     </div>
+
+    <!-- MAPA GLOBAL DE CANCHAS (Siempre visible hasta abajo) -->
+    <div v-show="!loading" class="mt-12 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-slate-800 px-6 py-4 flex justify-between items-center border-b border-slate-900">
+        <h3 class="text-lg font-black text-white flex items-center">
+          <svg class="w-5 h-5 mr-2 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+          Sedes y Campos Deportivos
+        </h3>
+      </div>
+      <div id="mapa-canchas" class="w-full h-96 z-0" style="min-height: 400px;"></div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, watch, computed } from 'vue'
+import { ref, onMounted, watch, computed, nextTick } from 'vue'
 import { supabase } from '../services/supabase'
 import JornadasAdmin from '../components/admin/jornadasAdmin.vue'
 import EstadisticasEquipos from '../components/admin/estadisticasEquipos.vue'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 
 const torneos = ref([])
 const selectedTorneo = ref(null)
@@ -291,6 +329,7 @@ const mejorOfensiva = ref([])
 const mejorDefensiva = ref([])
 const fairPlay = ref([])
 const partidosHistoricos = ref([])
+const suspendidos = ref([])
 
 onMounted(async () => {
   const { data: torneosData } = await supabase.from('torneos').select('*').order('fecha_creacion', { ascending: false })
@@ -301,7 +340,60 @@ onMounted(async () => {
   } else {
     loading.value = false
   }
+
+  // Cargar Canchas Globales y dibujar mapa
+  const { data: canchasData } = await supabase.from('canchas').select('*')
+  const canchasMap = canchasData || []
+  
+  await nextTick()
+  initMap(canchasMap)
 })
+
+let mapInstance = null
+const initMap = (canchas) => {
+  const validCanchas = canchas.filter(c => c.latitud && c.longitud)
+  
+  if (!document.getElementById('mapa-canchas') || validCanchas.length === 0) return
+
+  // Center on the first one, or somewhere default
+  const centerLat = validCanchas[0]?.latitud || 19.4326
+  const centerLng = validCanchas[0]?.longitud || -99.1332
+
+  mapInstance = L.map('mapa-canchas').setView([centerLat, centerLng], 13)
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; Libre y Público'
+  }).addTo(mapInstance)
+
+  const customIcon = L.divIcon({
+    html: `<div class="bg-indigo-600 text-white w-10 h-10 flex items-center justify-center rounded-full shadow-lg border-4 border-white transform -translate-y-4">
+             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+           </div>`,
+    className: '',
+    iconSize: [40, 40],
+    iconAnchor: [20, 40],
+    popupAnchor: [0, -40]
+  })
+
+  const bounds = []
+  validCanchas.forEach(c => {
+    const lat = parseFloat(c.latitud)
+    const lng = parseFloat(c.longitud)
+    const marker = L.marker([lat, lng], { icon: customIcon }).addTo(mapInstance)
+    marker.bindPopup(`
+      <div class="text-center p-1">
+        <h4 class="font-black text-indigo-900 text-base mb-1">${c.nombre}</h4>
+        <p class="text-xs text-slate-500">${c.ubicacion || 'Ubicación Oficial'}</p>
+      </div>
+    `)
+    bounds.push([lat, lng])
+  })
+
+  // Autofit if there are multiple
+  if (bounds.length > 1) {
+    mapInstance.fitBounds(bounds, { padding: [50, 50] })
+  }
+}
 
 watch(selectedTorneo, async () => {
   await cargarEstadisticas()
@@ -312,22 +404,23 @@ const cargarEstadisticas = async () => {
   loading.value = true
   
   try {
-    const [resTabla, resOfensiva, resDefensiva, resFairPlay, resGoleo, resPartidos, resEquipos] = await Promise.all([
+    const [resTabla, resOfensiva, resDefensiva, resFairPlay, resGoleo, resSuspendidos, resPartidos, resEquipos] = await Promise.all([
       supabase.from('vw_tabla_general').select('*').eq('torneo_id', selectedTorneo.value),
       supabase.from('vw_mejor_ofensiva').select('*').eq('torneo_id', selectedTorneo.value),
       supabase.from('vw_mejor_defensiva').select('*').eq('torneo_id', selectedTorneo.value),
       supabase.from('vw_fair_play').select('*').eq('torneo_id', selectedTorneo.value),
       supabase.from('vw_goleo').select('*').eq('torneo_id', selectedTorneo.value),
+      supabase.from('vw_jugadores_suspendidos').select('*').eq('torneo_id', selectedTorneo.value),
       supabase.from('partidos').select('*').eq('torneo_id', selectedTorneo.value).eq('jugado', true).order('fecha_partido', { ascending: false }),
       supabase.from('equipos').select('*').eq('torneo_id', selectedTorneo.value)
     ])
     
-    // Las vistas a veces pierden su ORDER BY interno dependiendo de la versión de PostgREST, así que ordenamos localmente para asegurar perfección.
     tablaGeneral.value = (resTabla.data || []).sort((a, b) => b.pts - a.pts || b.dif - a.dif || b.gf - a.gf)
     mejorOfensiva.value = (resOfensiva.data || []).sort((a, b) => b.goles_a_favor - a.goles_a_favor)
     mejorDefensiva.value = (resDefensiva.data || []).sort((a, b) => a.goles_en_contra - b.goles_en_contra)
     fairPlay.value = (resFairPlay.data || []).sort((a, b) => a.puntos_fair_play - b.puntos_fair_play)
     goleo.value = (resGoleo.data || []).sort((a, b) => b.goles - a.goles)
+    suspendidos.value = resSuspendidos.data || []
     
     // Partidos
     const eqs = resEquipos.data || []

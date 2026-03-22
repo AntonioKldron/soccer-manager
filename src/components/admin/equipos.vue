@@ -97,6 +97,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { supabase } from '../../services/supabase'
+import Swal from 'sweetalert2'
 
 const equipos = ref([])
 const torneos = ref([])

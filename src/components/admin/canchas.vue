@@ -32,6 +32,16 @@
               <label class="block text-sm font-medium text-gray-700 mb-1">Ubicación</label>
               <input v-model="nuevaCancha.ubicacion" type="text" placeholder="Ej: Zona Norte" class="w-full border-gray-300 rounded-lg shadow-sm focus:border-green-500 focus:ring-green-500 p-2.5 bg-gray-50 text-sm border">
             </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Latitud (GPS)</label>
+                <input v-model="nuevaCancha.latitud" type="number" step="any" placeholder="Ej: 19.4326" class="w-full border-gray-300 rounded-lg shadow-sm focus:border-green-500 focus:ring-green-500 p-2.5 bg-gray-50 text-sm border">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Longitud (GPS)</label>
+                <input v-model="nuevaCancha.longitud" type="number" step="any" placeholder="Ej: -99.1332" class="w-full border-gray-300 rounded-lg shadow-sm focus:border-green-500 focus:ring-green-500 p-2.5 bg-gray-50 text-sm border">
+              </div>
+            </div>
             <div class="flex gap-2 pt-2">
               <button type="submit" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 px-4 rounded-lg transition-colors shadow-sm flex justify-center items-center">
                 {{ editandoId ? 'Actualizar' : 'Registrar' }} Cancha
@@ -56,7 +66,7 @@
                 <tr class="bg-white text-gray-500 text-xs uppercase tracking-wider border-b border-gray-200">
                   <th class="p-4 font-semibold">Nombre</th>
                   <th class="p-4 font-semibold">Ubicación</th>
-                  <th class="p-4 font-semibold">ID</th>
+                  <th class="p-4 font-semibold">Coordenadas GPS</th>
                   <th class="p-4 font-semibold text-right">Acciones</th>
                 </tr>
               </thead>
@@ -64,7 +74,12 @@
                 <tr v-for="cancha in canchas" :key="cancha.id" :class="{'bg-green-50': editandoId === cancha.id, 'hover:bg-gray-50': editandoId !== cancha.id}" class="transition-colors">
                   <td class="p-4 font-medium text-gray-900">{{ cancha.nombre }}</td>
                   <td class="p-4 text-gray-600">{{ cancha.ubicacion || 'N/A' }}</td>
-                  <td class="p-4 text-gray-400 text-xs font-mono">{{ cancha.id.substring(0, 8) }}...</td>
+                  <td class="p-4">
+                    <div class="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded inline-block font-mono" v-if="cancha.latitud">
+                      {{ cancha.latitud }}, {{ cancha.longitud }}
+                    </div>
+                    <span v-else class="text-xs text-gray-400 italic">No asignado</span>
+                  </td>
                   <td class="p-4 text-right space-x-2">
                     <button @click="editarCancha(cancha)" class="text-green-500 hover:text-green-700 font-medium text-sm px-2 py-1 bg-green-50 rounded hover:bg-green-100 transition-colors">Editar</button>
                     <button @click="eliminarCancha(cancha.id)" class="text-red-500 hover:text-red-700 font-medium text-sm px-2 py-1 bg-red-50 rounded hover:bg-red-100 transition-colors">Eliminar</button>
@@ -93,7 +108,7 @@ import { supabase } from '../../services/supabase'
 import Swal from 'sweetalert2'
 
 const canchas = ref([])
-const nuevaCancha = ref({ nombre: '', ubicacion: '' })
+const nuevaCancha = ref({ nombre: '', ubicacion: '', latitud: null, longitud: null })
 const errorMsg = ref('')
 const editandoId = ref(null)
 
@@ -110,11 +125,35 @@ const cargarCanchas = async () => {
 const guardarCancha = async () => {
   errorMsg.value = ''
   
+  const payload = { ...nuevaCancha.value }
+
+  // 1. Limpiar strings vacíos y validar Latitud
+  if (payload.latitud === '' || payload.latitud === null || payload.latitud === undefined) {
+    payload.latitud = null
+  } else {
+    payload.latitud = parseFloat(payload.latitud)
+    if (isNaN(payload.latitud) || payload.latitud < -90 || payload.latitud > 90) {
+      errorMsg.value = 'Latitud inválida. Revisa el punto decimal (Debe estar entre -90 y 90).'
+      return
+    }
+  }
+
+  // 2. Limpiar strings vacíos y validar Longitud
+  if (payload.longitud === '' || payload.longitud === null || payload.longitud === undefined) {
+    payload.longitud = null
+  } else {
+    payload.longitud = parseFloat(payload.longitud)
+    if (isNaN(payload.longitud) || payload.longitud < -180 || payload.longitud > 180) {
+      errorMsg.value = 'Longitud inválida. Revisa el punto decimal (Debe estar entre -180 y 180).'
+      return
+    }
+  }
+  
   if (editandoId.value) {
-    const { error } = await supabase.from('canchas').update(nuevaCancha.value).eq('id', editandoId.value)
+    const { error } = await supabase.from('canchas').update(payload).eq('id', editandoId.value)
     if (error) { errorMsg.value = `Error al actualizar: ${error.message}`; return }
   } else {
-    const { error } = await supabase.from('canchas').insert([nuevaCancha.value])
+    const { error } = await supabase.from('canchas').insert([payload])
     if (error) { errorMsg.value = `Error al guardar: ${error.message}`; return }
   }
   
@@ -123,12 +162,12 @@ const guardarCancha = async () => {
 }
 
 const editarCancha = (cancha) => {
-  nuevaCancha.value = { nombre: cancha.nombre, ubicacion: cancha.ubicacion }
+  nuevaCancha.value = { nombre: cancha.nombre, ubicacion: cancha.ubicacion, latitud: cancha.latitud, longitud: cancha.longitud }
   editandoId.value = cancha.id
 }
 
 const cancelarEdicion = () => {
-  nuevaCancha.value = { nombre: '', ubicacion: '' }
+  nuevaCancha.value = { nombre: '', ubicacion: '', latitud: null, longitud: null }
   editandoId.value = null
   errorMsg.value = ''
 }

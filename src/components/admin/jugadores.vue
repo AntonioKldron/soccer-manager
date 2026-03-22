@@ -36,12 +36,16 @@
               <label class="block text-sm font-medium text-gray-700 mb-1">Número Dorsal</label>
               <input v-model="nuevoJugador.numero_dorsal" type="number" placeholder="Ej: 10" class="w-full border-gray-300 rounded-lg shadow-sm focus:border-yellow-500 focus:ring-yellow-500 p-2.5 bg-gray-50 text-sm border">
             </div>
-            <div>
+            <div v-if="userRole === 'admin'">
               <label class="block text-sm font-medium text-gray-700 mb-1">Equipo</label>
               <select v-model="nuevoJugador.equipo_id" class="w-full border-gray-300 rounded-lg shadow-sm focus:border-yellow-500 focus:ring-yellow-500 p-2.5 bg-gray-50 text-sm border" required>
                 <option :value="null">Selecciona Equipo...</option>
                 <option v-for="equipo in equipos" :key="equipo.id" :value="equipo.id">{{ equipo.nombre }}</option>
               </select>
+            </div>
+            <div v-else class="p-3 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-800 font-bold flex items-center">
+              <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+              Jugador será asignado automáticamente a tu equipo.
             </div>
             <div class="flex gap-2 pt-2">
               <button type="submit" class="flex-1 bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-2.5 px-4 rounded-lg transition-colors shadow-sm flex justify-center items-center">
@@ -61,7 +65,7 @@
           <div class="border-b border-gray-100 bg-gray-50 flex justify-between items-center">
             <h3 class="text-lg font-bold text-gray-800">Jugadores Registrados</h3>
             
-            <select v-model="equipoFiltro" class="border-gray-300 rounded-md text-sm border p-1" @change="filtrarJugadores">
+            <select v-if="userRole === 'admin'" v-model="equipoFiltro" class="border-gray-300 rounded-md text-sm border p-1" @change="filtrarJugadores">
               <option :value="null">Todos los equipos</option>
               <option v-for="equipo in equipos" :key="equipo.id" :value="equipo.id">{{ equipo.nombre }}</option>
             </select>
@@ -116,6 +120,9 @@ const errorMsg = ref('')
 const equipoFiltro = ref(null)
 const editandoId = ref(null)
 
+const userRole = ref(localStorage.getItem('userRole') || 'admin')
+const userEquipoId = ref(localStorage.getItem('userEquipoId'))
+
 onMounted(async () => {
   const { data: dataEquipos } = await supabase.from('equipos').select('*')
   equipos.value = dataEquipos || []
@@ -130,6 +137,10 @@ const cargarJugadores = async () => {
 }
 
 const filtrarJugadores = () => {
+  if (userRole.value === 'delegado' && userEquipoId.value) {
+    jugadoresFiltrados.value = jugadores.value.filter(j => j.equipo_id === userEquipoId.value)
+    return
+  }
   if (equipoFiltro.value) {
     jugadoresFiltrados.value = jugadores.value.filter(j => j.equipo_id === equipoFiltro.value)
   } else {
@@ -144,6 +155,11 @@ const obtenerNombreEquipo = (id) => {
 
 const guardarJugador = async () => {
   errorMsg.value = ''
+  
+  if (userRole.value === 'delegado' && userEquipoId.value) {
+    nuevoJugador.value.equipo_id = userEquipoId.value
+  }
+
   
   if (editandoId.value) {
     const { error } = await supabase.from('jugadores').update(nuevoJugador.value).eq('id', editandoId.value)

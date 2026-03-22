@@ -33,44 +33,39 @@
         </button>
       </h3>
       
-      <div class="flex flex-col md:flex-row gap-6 mb-8">
-        <div class="w-full md:w-1/3">
-          <label class="block text-sm font-medium text-gray-700 mb-1">Jornada</label>
-          <input v-model.number="partido.jornada" type="number" min="1" max="50" class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2.5 bg-gray-50 text-sm border font-bold text-center">
-        </div>
-        <div class="w-full md:w-1/3">
-          <label class="block text-sm font-medium text-gray-700 mb-1">Torneo</label>
-          <select v-model="partido.torneo_id" class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2.5 bg-gray-50 text-sm border">
+      <div class="flex flex-col md:flex-row gap-6 mb-6 bg-slate-50 p-6 rounded-2xl border border-slate-200">
+        <div class="w-full md:w-1/2">
+          <label class="block text-sm font-bold text-slate-700 mb-2 uppercase tracking-wide">Torneo Activo</label>
+          <select v-model="partido.torneo_id" @change="alCambiarTorneo" :disabled="editandoId !== null" class="w-full border-slate-300 rounded-xl shadow-inner focus:border-indigo-500 focus:ring-indigo-500 p-3 bg-white text-base font-black text-slate-800 border disabled:opacity-50">
             <option :value="null">Selecciona Torneo...</option>
             <option v-for="torneo in torneos" :key="torneo.id" :value="torneo.id">{{ torneo.nombre }}</option>
           </select>
         </div>
-        <div class="w-full md:w-1/3">
-          <label class="block text-sm font-medium text-gray-700 mb-1">Cancha</label>
-          <select v-model="partido.cancha_id" class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2.5 bg-gray-50 text-sm border">
-            <option :value="null">Selecciona Cancha...</option>
-            <option v-for="cancha in canchas" :key="cancha.id" :value="cancha.id">{{ cancha.nombre }}</option>
+        <div class="w-full md:w-1/2">
+          <label class="block text-sm font-bold text-slate-700 mb-2 uppercase tracking-wide text-indigo-700">Selecciona el Encuentro Programado</label>
+          <select v-model="partidoSeleccionadoId" @change="alSeleccionarPartidoPendiente" :disabled="!partido.torneo_id || editandoId !== null" class="w-full border-indigo-200 rounded-xl shadow-inner focus:border-indigo-500 focus:ring-indigo-500 p-3 bg-white text-base font-bold text-indigo-900 border disabled:opacity-50">
+            <option :value="null">-- Esperando Selección --</option>
+            <option v-for="p in partidosPendientes" :key="p.id" :value="p.id">Jornada {{ p.jornada }}: {{ getNombreEquipo(p.equipo_local_id) }} vs {{ getNombreEquipo(p.equipo_visitante_id) }}</option>
+            <option v-if="editandoId" :value="editandoId">MODO EDICIÓN ACTIVADO (ID: {{ editandoId.substring(0,8) }})</option>
           </select>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-4">
-        <!-- Selector Equipo Local -->
-        <div class="bg-blue-50 p-5 rounded-xl border border-blue-100 relative">
-          <span class="absolute -top-3 left-4 bg-blue-100 text-blue-800 text-xs font-bold px-2 py-1 rounded shadow-sm">EQUIPO LOCAL</span>
-          <select v-model="partido.equipo_local" @change="cargarJugadores('local')" class="w-full border-blue-200 mt-2 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2.5 bg-white text-sm border font-bold">
-            <option :value="null">Selecciona Local...</option>
-            <option v-for="equipo in equiposLocalesDisponibles" :key="equipo.id" :value="equipo">{{ equipo.nombre }}</option>
-          </select>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-4 border-t border-slate-100 pt-6">
+        <!-- Equipo Local (Solo Lectura) -->
+        <div class="bg-blue-50 p-6 rounded-2xl border-2 border-blue-200 relative opacity-95 shadow-sm">
+          <span class="absolute -top-3 left-6 bg-blue-600 text-white text-xs font-black px-3 py-1 rounded-full shadow-md tracking-widest">LOCAL</span>
+          <div class="flex items-center justify-center mt-2">
+            <span class="text-2xl font-black text-blue-900 text-center uppercase tracking-wide">{{ partido.equipo_local ? partido.equipo_local.nombre : 'X' }}</span>
+          </div>
         </div>
 
-        <!-- Selector Equipo Visitante -->
-        <div class="bg-red-50 p-5 rounded-xl border border-red-100 relative">
-          <span class="absolute -top-3 left-4 bg-red-100 text-red-800 text-xs font-bold px-2 py-1 rounded shadow-sm">EQUIPO VISITANTE</span>
-          <select v-model="partido.equipo_visitante" @change="cargarJugadores('visitante')" class="w-full border-red-200 mt-2 rounded-lg shadow-sm focus:border-red-500 focus:ring-red-500 p-2.5 bg-white text-sm border font-bold">
-            <option :value="null">Selecciona Visitante...</option>
-            <option v-for="equipo in equiposVisitantesDisponibles" :key="equipo.id" :value="equipo">{{ equipo.nombre }}</option>
-          </select>
+        <!-- Equipo Visitante (Solo Lectura) -->
+        <div class="bg-red-50 p-6 rounded-2xl border-2 border-red-200 relative opacity-95 shadow-sm">
+          <span class="absolute -top-3 left-6 bg-red-600 text-white text-xs font-black px-3 py-1 rounded-full shadow-md tracking-widest">VISITANTE</span>
+          <div class="flex items-center justify-center mt-2">
+            <span class="text-2xl font-black text-red-900 text-center uppercase tracking-wide">{{ partido.equipo_visitante ? partido.equipo_visitante.nombre : 'Y' }}</span>
+          </div>
         </div>
       </div>
       
@@ -122,14 +117,17 @@
             <tbody class="divide-y divide-blue-50">
               <tr v-for="j in alineacionesLocal" :key="j.id" :class="{'bg-blue-50/50': j.titular || j.cambio, 'hover:bg-gray-50': !j.titular && !j.cambio}" class="transition-colors">
                 <td class="p-3">
-                  <span class="font-bold text-gray-800 block">{{ j.nombre }}</span>
+                  <span class="font-bold text-gray-800 block flex items-center">
+                    {{ j.nombre }}
+                    <span v-if="j.suspendido" class="ml-2 text-[10px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded font-bold border border-red-200" title="Suspendido Oficialmente">🚫 SUSP</span>
+                  </span>
                   <span class="text-xs text-gray-400 font-mono">#{{ j.numero_dorsal || '-' }}</span>
                 </td>
                 <td class="p-3 text-center border-l border-blue-50">
-                  <input type="checkbox" v-model="j.titular" @change="alCambiarRol(j, 'titular')" class="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer shadow-sm">
+                  <input type="checkbox" v-model="j.titular" :disabled="j.suspendido" @change="alCambiarRol(j, 'titular')" class="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer shadow-sm disabled:opacity-30">
                 </td>
                 <td class="p-3 text-center">
-                  <input type="checkbox" v-model="j.cambio" @change="alCambiarRol(j, 'cambio')" class="w-5 h-5 rounded border-gray-300 text-blue-400 focus:ring-blue-400 cursor-pointer shadow-sm">
+                  <input type="checkbox" v-model="j.cambio" :disabled="j.suspendido" @change="alCambiarRol(j, 'cambio')" class="w-5 h-5 rounded border-gray-300 text-blue-400 focus:ring-blue-400 cursor-pointer shadow-sm disabled:opacity-30">
                 </td>
                 <td class="p-3 border-l border-blue-50">
                   <input type="number" v-model="j.goles" min="0" :disabled="!j.titular && !j.cambio" class="w-12 border-gray-300 p-1.5 rounded text-center font-bold focus:ring-blue-500 disabled:opacity-30 mx-auto block shadow-inner text-blue-900 border" />
@@ -181,14 +179,17 @@
             <tbody class="divide-y divide-red-50">
               <tr v-for="j in alineacionesVisitante" :key="j.id" :class="{'bg-red-50/50': j.titular || j.cambio, 'hover:bg-gray-50': !j.titular && !j.cambio}" class="transition-colors">
                 <td class="p-3">
-                  <span class="font-bold text-gray-800 block">{{ j.nombre }}</span>
+                  <span class="font-bold text-gray-800 block flex items-center">
+                    {{ j.nombre }}
+                    <span v-if="j.suspendido" class="ml-2 text-[10px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded font-bold border border-red-200" title="Suspendido Oficialmente">🚫 SUSP</span>
+                  </span>
                   <span class="text-xs text-gray-400 font-mono">#{{ j.numero_dorsal || '-' }}</span>
                 </td>
                 <td class="p-3 text-center border-l border-red-50">
-                  <input type="checkbox" v-model="j.titular" @change="alCambiarRol(j, 'titular')" class="w-5 h-5 rounded border-gray-300 text-red-600 focus:ring-red-500 cursor-pointer shadow-sm">
+                  <input type="checkbox" v-model="j.titular" :disabled="j.suspendido" @change="alCambiarRol(j, 'titular')" class="w-5 h-5 rounded border-gray-300 text-red-600 focus:ring-red-500 cursor-pointer shadow-sm disabled:opacity-30">
                 </td>
                 <td class="p-3 text-center">
-                  <input type="checkbox" v-model="j.cambio" @change="alCambiarRol(j, 'cambio')" class="w-5 h-5 rounded border-gray-300 text-red-400 focus:ring-red-400 cursor-pointer shadow-sm">
+                  <input type="checkbox" v-model="j.cambio" :disabled="j.suspendido" @change="alCambiarRol(j, 'cambio')" class="w-5 h-5 rounded border-gray-300 text-red-400 focus:ring-red-400 cursor-pointer shadow-sm disabled:opacity-30">
                 </td>
                 <td class="p-3 border-l border-red-50">
                   <input type="number" v-model="j.goles" min="0" :disabled="!j.titular && !j.cambio" class="w-12 border-gray-300 p-1.5 rounded text-center font-bold focus:ring-red-500 disabled:opacity-30 mx-auto block shadow-inner text-red-900 border" />
@@ -275,6 +276,8 @@ const torneos = ref([])
 const canchas = ref([])
 const equipos = ref([])
 const partidosHistoricos = ref([])
+const partidosPendientes = ref([])
+const partidoSeleccionadoId = ref(null)
 
 const alineacionesLocal = ref([])
 const alineacionesVisitante = ref([])
@@ -323,16 +326,53 @@ const cargarPartidosHistoricos = async () => {
   })
 }
 
-// Filtrar para no cruzar el mismo equipo
-const equiposLocalesDisponibles = computed(() => {
-  if (!partido.value.torneo_id) return []
-  return equipos.value.filter(e => e.torneo_id === partido.value.torneo_id && (!partido.value.equipo_visitante || e.id !== partido.value.equipo_visitante.id))
-})
+const getNombreEquipo = (id) => {
+  const e = equipos.value.find(x => x.id === id)
+  return e ? e.nombre : 'Equipo Desconocido'
+}
 
-const equiposVisitantesDisponibles = computed(() => {
-  if (!partido.value.torneo_id) return []
-  return equipos.value.filter(e => e.torneo_id === partido.value.torneo_id && (!partido.value.equipo_local || e.id !== partido.value.equipo_local.id))
-})
+const alCambiarTorneo = async () => {
+  partidoSeleccionadoId.value = null
+  partido.value.equipo_local = null
+  partido.value.equipo_visitante = null
+  alineacionesLocal.value = []
+  alineacionesVisitante.value = []
+
+  if (!partido.value.torneo_id) {
+    partidosPendientes.value = []
+    return
+  }
+  
+  const { data } = await supabase.from('partidos')
+    .select('*')
+    .eq('torneo_id', partido.value.torneo_id)
+    .eq('jugado', false)
+    .order('jornada')
+    .order('fecha_partido')
+    
+  partidosPendientes.value = data || []
+}
+
+const alSeleccionarPartidoPendiente = async () => {
+  if (!partidoSeleccionadoId.value) {
+    partido.value.equipo_local = null
+    partido.value.equipo_visitante = null
+    alineacionesLocal.value = []
+    alineacionesVisitante.value = []
+    return
+  }
+
+  const mat = partidosPendientes.value.find(p => p.id === partidoSeleccionadoId.value)
+  if (!mat) return
+
+  partido.value.jornada = mat.jornada
+  partido.value.cancha_id = mat.cancha_id
+  partido.value.equipo_local = equipos.value.find(e => e.id === mat.equipo_local_id)
+  partido.value.equipo_visitante = equipos.value.find(e => e.id === mat.equipo_visitante_id)
+
+  await cargarJugadores('local')
+  await cargarJugadores('visitante')
+}
 
 // Computados de Validación y UX
 const countLocal = computed(() => {
@@ -395,17 +435,20 @@ const alCambiarRol = (jugador, rolModificado) => {
   }
 }
 
-const cancelarEdicion = () => {
+const cancelarEdicion = async () => {
   editandoId.value = null
   partido.value = { jornada: 1, torneo_id: null, cancha_id: null, equipo_local: null, equipo_visitante: null }
   alineacionesLocal.value = []
   alineacionesVisitante.value = []
-  errorMsg.value = ''
+  // Si cancela edición, reseteamos el combo a null
+  partidoSeleccionadoId.value = null
+  await alCambiarTorneo()
 }
 
 const cargarPartidoParaEdicion = async (p) => {
   errorMsg.value = ''
   editandoId.value = p.id
+  partidoSeleccionadoId.value = p.id
   window.scrollTo({ top: 0, behavior: 'smooth' })
   
   partido.value.jornada = p.jornada || 1
@@ -478,8 +521,8 @@ const guardarPartido = async () => {
   guardando.value = true
   
   // Validaciones
-  if (!partido.value.torneo_id || !partido.value.cancha_id || !partido.value.equipo_local || !partido.value.equipo_visitante) {
-    errorMsg.value = "Faltan datos obligatorios del partido (Torneo, Cancha o Equipos en la parte superior)."
+  if (!partidoSeleccionadoId.value || !partido.value.equipo_local || !partido.value.equipo_visitante) {
+    errorMsg.value = "Debes seleccionar un partido de la lista o completar los equipos requeridos."
     guardando.value = false
     return
   }
@@ -505,42 +548,31 @@ const guardarPartido = async () => {
     return
   }
 
-  try {
-    const partidoInsert = {
-      jornada: partido.value.jornada || 1,
-      torneo_id: partido.value.torneo_id,
-      cancha_id: partido.value.cancha_id,
-      equipo_local_id: partido.value.equipo_local.id,
-      equipo_visitante_id: partido.value.equipo_visitante.id,
+    try {
+    const partidoUpdate = {
       goles_local: golesLocalTotales.value,
       goles_visitante: golesVisitanteTotales.value,
-      fecha_partido: new Date(),
       jugado: true
+      // Nota: jornada, torneo, cancha y equipos YA ESTAN guardados desde la fase de calendarización.
     }
 
     let dataPartido;
 
-    if (editandoId.value) {
-      // 1A. Si estamos editando, actualizamos el partido base y LIMPIAMOS los eventos viejos
-      const { data, error: errorUpdate } = await supabase.from('partidos').update(partidoInsert).eq('id', editandoId.value).select().single()
-      if (errorUpdate) throw new Error(errorUpdate.message)
-      dataPartido = data
-      
-      // Borramos de tablas hijas para regenerarlas con la nueva info limpia (Cascada funciona al revés, hay que borrarlos manuales antes de regenerarlos si se actualiza)
-      await Promise.all([
-        supabase.from('alineaciones_partido').delete().eq('partido_id', editandoId.value),
-        supabase.from('eventos_partido').delete().eq('partido_id', editandoId.value)
-      ])
-    } else {
-      // 1B. Guardado Nuevo
-      const { data, error: errorInsert } = await supabase.from('partidos').insert([partidoInsert]).select().single()
-      if (errorInsert) throw new Error(errorInsert.message)
-      dataPartido = data
-    }
+    // UPDATE: Cambiamos de jugado=false a jugado=true y actualizamos goles. (Mismo comportamiento si estamos editando)
+    const { data, error: errorUpdate } = await supabase.from('partidos').update(partidoUpdate).eq('id', partidoSeleccionadoId.value).select().single()
+    if (errorUpdate) throw new Error(errorUpdate.message)
+    dataPartido = data
+    
+    // Si la cédula ya existía (editandoId), borramos los eventos previos y castigos asociados si los hay
+    await Promise.all([
+      supabase.from('alineaciones_partido').delete().eq('partido_id', partidoSeleccionadoId.value),
+      supabase.from('eventos_partido').delete().eq('partido_id', partidoSeleccionadoId.value)
+    ])
 
     // 2. Componer filas masivas nuevas
     const alineacionesMasivas = []
     const eventosMasivos = []
+    const castigosMasivos = []
 
     const todosAlineados = [
       ...jugadoresAlineadosLocal.map(j => ({ ...j, equipoAux: partido.value.equipo_local.id })), 
@@ -562,12 +594,25 @@ const guardarPartido = async () => {
       // Retrocompatibilidad
       for(let i=0; i < (j.goles || 0); i++) eventosMasivos.push({ partido_id: dataPartido.id, equipo_id: j.equipoAux, jugador_id: j.id, tipo_evento: 'gol' })
       for(let i=0; i < (j.amarillas || 0); i++) eventosMasivos.push({ partido_id: dataPartido.id, equipo_id: j.equipoAux, jugador_id: j.id, tipo_evento: 'tarjeta_amarilla' })
-      for(let i=0; i < (j.rojas || 0); i++) eventosMasivos.push({ partido_id: dataPartido.id, equipo_id: j.equipoAux, jugador_id: j.id, tipo_evento: 'tarjeta_roja' })
+      for(let i=0; i < (j.rojas || 0); i++) {
+        eventosMasivos.push({ partido_id: dataPartido.id, equipo_id: j.equipoAux, jugador_id: j.id, tipo_evento: 'tarjeta_roja' })
+        
+        // SUSPENSIÓN AUTOMÁTICA
+        if (!editandoId.value) {
+          castigosMasivos.push({
+            jugador_id: j.id,
+            motivo: 'Tarjeta Roja (Pendiente de revisión del Administrador)',
+            partidos_suspension: null,
+            partidos_cumplidos: 0
+          })
+        }
+      }
     }
 
     // 3. Ejecutar inserts paralelamente
     const queries = [ supabase.from('alineaciones_partido').insert(alineacionesMasivas) ]
     if (eventosMasivos.length > 0) queries.push(supabase.from('eventos_partido').insert(eventosMasivos))
+    if (castigosMasivos.length > 0) queries.push(supabase.from('castigos').insert(castigosMasivos))
 
     const resultados = await Promise.all(queries)
     for (const res of resultados) {
@@ -582,8 +627,10 @@ const guardarPartido = async () => {
     } else {
       partido.value.equipo_local = null
       partido.value.equipo_visitante = null
+      partidoSeleccionadoId.value = null
       alineacionesLocal.value = []
       alineacionesVisitante.value = []
+      await alCambiarTorneo()
     }
     
     await cargarPartidosHistoricos()

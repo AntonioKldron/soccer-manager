@@ -76,16 +76,33 @@ const router = useRouter()
 const iniciarSesion = async () => {
   loading.value = true
   errorMsg.value = ''
-  const { error } = await supabase.auth.signInWithPassword({ email: email.value, password: password.value })
-  loading.value = false
+  const { data, error } = await supabase.auth.signInWithPassword({ email: email.value, password: password.value })
+  
   if (error) {
+    loading.value = false
     if (error.message.includes('Invalid login credentials')) {
       errorMsg.value = "Correo o contraseña incorrectos."
     } else {
       errorMsg.value = error.message
     }
-  }
-  else {
+  } else if (data.user) {
+    // Obtener Perfil (Rol y Equipo)
+    const { data: perfil } = await supabase.from('perfiles').select('rol, equipo_id').eq('id', data.user.id).single()
+    
+    if (perfil) {
+      localStorage.setItem('userRole', perfil.rol)
+      if (perfil.equipo_id) {
+        localStorage.setItem('userEquipoId', perfil.equipo_id)
+      } else {
+        localStorage.removeItem('userEquipoId')
+      }
+    } else {
+      // Bloqueo Estricto: Si no hay perfil en la DB, no eres admin.
+      localStorage.setItem('userRole', 'ninguno')
+      localStorage.removeItem('userEquipoId')
+    }
+    
+    loading.value = false
     router.push('/admin')
   }
 }
